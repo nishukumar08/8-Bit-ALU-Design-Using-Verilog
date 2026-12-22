@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>8-Bit ALU Project Report</title><style>:root{--bg:#fff;--fg:#17202a;--line:#b9c4cf;--code:#eef2f6;--head:#0b4f6c;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#121920;--fg:#e4eaf0;--line:#3b4a58;--code:#1c2630;--head:#7cc6e6}}
+body{background:var(--bg);color:var(--fg);font:16px/1.65 Georgia,serif;max-width:52rem;margin:auto;padding:2rem 1rem}
+h1,h2,h3{color:var(--head);line-height:1.25}h2{border-bottom:2px solid var(--line);margin-top:2.2rem}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--line);padding:.4rem .6rem;text-align:left}
+pre{background:var(--code);padding:1rem;overflow-x:auto;font-size:13px;line-height:1.5}
+@media print{pre{white-space:pre-wrap}}</style></head><body><h1>Design of a Gate-Level 8-Bit ALU in Verilog</h1><p>Submitted by: [Name]<br>Roll No: [Number]<br>Department: [Department]<br>College: [College]<br>Guide: [Guide name]</p><h2>Abstract</h2><p>This project designs an 8-bit Arithmetic Logic Unit (ALU) in Verilog, built from logic gates, adders, multiplexers and flip-flops. It performs 12 operations and produces four status flags. Operand isolation keeps unused units from switching, which is intended to reduce dynamic power. In simulation, all 786,432 input combinations (12 × 256 × 256) gave the expected result and flags.</p><h2>Objectives</h2><ul><li>Build arithmetic, logic, shift and multiply units from basic gates.</li><li>Use a carry-lookahead adder to avoid a single long carry chain.</li><li>Apply operand isolation and clock enable.</li><li>Verify the design with a self-checking testbench.</li></ul><h2>Fundamentals used</h2><ul><li>Half adder: Sum = A XOR B, Carry = A AND B.</li><li>Carry lookahead: G = A AND B, P = A XOR B, C(i+1) = G(i) OR (P(i) AND C(i)), expanded so carries are computed in parallel.</li><li>Subtraction uses two’s complement: A − B = A + (NOT B) + 1.</li><li>2:1 multiplexer: Y = (D0 AND NOT S) OR (D1 AND S).</li><li>CMOS dynamic power is about α·C·V²·f, so less switching means less power.</li></ul><h2>Architecture</h2><p>The opcode decoder enables one functional unit. AND gates force the inputs of the other units to zero. The selected output passes through an AND-OR result bus into flip-flops.</p><div class="t"><table><tr><th>Port</th><th>Width</th><th>Direction</th><th>Function</th></tr><tr><td>clk</td><td>1</td><td>Input</td><td>Clock</td></tr><tr><td>rst_n</td><td>1</td><td>Input</td><td>Active-low asynchronous reset</td></tr><tr><td>en</td><td>1</td><td>Input</td><td>Clock enable</td></tr><tr><td>a, b</td><td>8 each</td><td>Input</td><td>Operands</td></tr><tr><td>op</td><td>4</td><td>Input</td><td>Operation code</td></tr><tr><td>result</td><td>8</td><td>Output</td><td>Registered result</td></tr><tr><td>z, c, n, v</td><td>1 each</td><td>Output</td><td>Zero, carry/borrow, negative, signed overflow</td></tr></table></div><h2>Operations</h2><div class="t"><table><tr><th>Opcode</th><th>Operation</th><th>Function</th></tr><tr><td>0000</td><td>ADD</td><td>A + B</td></tr><tr><td>0001</td><td>SUB</td><td>A − B</td></tr><tr><td>0010</td><td>INC</td><td>A + 1</td></tr><tr><td>0011</td><td>DEC</td><td>A − 1</td></tr><tr><td>0100</td><td>AND</td><td>A AND B</td></tr><tr><td>0101</td><td>OR</td><td>A OR B</td></tr><tr><td>0110</td><td>XOR</td><td>A XOR B</td></tr><tr><td>0111</td><td>NOT</td><td>NOT A</td></tr><tr><td>1000</td><td>SHL</td><td>Shift A left by B[2:0]</td></tr><tr><td>1001</td><td>SHR</td><td>Shift A right by B[2:0]</td></tr><tr><td>1010</td><td>MUL</td><td>Low 8 bits of A × B</td></tr><tr><td>1011</td><td>CMP</td><td>Flags from A − B; result is 0</td></tr></table></div><p>Codes 1100 to 1111 are unused and hold the previous outputs.</p><h2>Modules</h2><div class="t"><table><tr><th>File</th><th>Modules</th><th>Role</th></tr><tr><td>gates.v</td><td>half_adder, mux2, mux2_8, gate8</td><td>Building blocks</td></tr><tr><td>adder.v</td><td>cla4, addsub8</td><td>Carry-lookahead adder/subtractor</td></tr><tr><td>units.v</td><td>logic8, shifter8, mul8</td><td>Logic unit, barrel shifter, array multiplier</td></tr><tr><td>alu_top.v</td><td>alu_top</td><td>Decoder, isolation, result bus, flags, flip-flops</td></tr><tr><td>tb_alu.v</td><td>tb_alu</td><td>Self-checking testbench</td></tr></table></div><p>The functional units are mainly structural gate logic. The flip-flops and testbench are behavioral Verilog.</p><h2>Verification and results</h2><p>Run with Icarus Verilog, comparing the design with a separate behavioral reference model.</p><div class="t"><table><tr><th>Test</th><th>Result</th></tr><tr><td>All operand pairs for 12 opcodes</td><td>786,432 vectors, 0 errors</td></tr><tr><td>Outputs zero during reset</td><td>Passed</td></tr><tr><td>Outputs held when en = 0</td><td>Passed</td></tr><tr><td>Outputs held for unused opcodes</td><td>Passed</td></tr></table></div><p>This is functional simulation only. Timing, area and power have not been measured.</p><h2>Limitations and future scope</h2><ul><li>The multiplier keeps only the low 8 bits and does not flag overflow.</li><li>The multiplier’s chain of adders is likely to be the longest timing path.</li><li>Next steps: FPGA synthesis, timing analysis, power estimation with and without operand isolation, and a hardware demonstration.</li></ul><h2>Conclusion</h2><p>An 8-bit ALU with 12 operations was built from basic digital logic and passed exhaustive functional simulation. Each unit can be studied, tested and improved separately.</p><h2>Source code</h2><h3>gates.v</h3><pre>`timescale 1ns/1ps
+// Building blocks made only from primitive logic gates
+module half_adder(input a, b, output s, c);
+  xor (s, a, b);
+  and (c, a, b);
+endmodule
+
+module mux2(input d0, d1, sel, output y);
+  wire ns, p, q;
+  not (ns, sel);
+  and (p, d0, ns);
+  and (q, d1, sel);
+  or  (y, p, q);
+endmodule
+
+module mux2_8(input [7:0] d0, d1, input sel, output [7:0] y);
+  genvar i;
+  generate for (i = 0; i &lt; 8; i = i + 1) begin : m
+    mux2 u(d0[i], d1[i], sel, y[i]);
+  end endgenerate
+endmodule
+
+// AND-gate enable: used for operand isolation and result selection
+module gate8(input [7:0] d, input en, output [7:0] y);
+  genvar i;
+  generate for (i = 0; i &lt; 8; i = i + 1) begin : g
+    and (y[i], d[i], en);
+  end endgenerate
+endmodule
+</pre><h3>adder.v</h3><pre>`timescale 1ns/1ps
+// 4-bit carry-lookahead block
+module cla4(input [3:0] a, b, input cin,
+            output [3:0] s, output c3, gg, pg);
+  wire [3:0] g, p;
+  wire c1, c2;
+  genvar i;
+  generate for (i = 0; i &lt; 4; i = i + 1) begin : hb
+    half_adder h(a[i], b[i], p[i], g[i]);
+  end endgenerate
+  wire t10, t20, t21, t30, t31, t32, u1, u2, u3;
+  and (t10, p[0], cin);
+  or  (c1, g[0], t10);
+  and (t21, p[1], g[0]);
+  and (t20, p[1], p[0], cin);
+  or  (c2, g[1], t21, t20);
+  and (t32, p[2], g[1]);
+  and (t31, p[2], p[1], g[0]);
+  and (t30, p[2], p[1], p[0], cin);
+  or  (c3, g[2], t32, t31, t30);
+  and (u1, p[3], g[2]);
+  and (u2, p[3], p[2], g[1]);
+  and (u3, p[3], p[2], p[1], g[0]);
+  or  (gg, g[3], u1, u2, u3);
+  and (pg, p[3], p[2], p[1], p[0]);
+  xor (s[0], p[0], cin);
+  xor (s[1], p[1], c1);
+  xor (s[2], p[2], c2);
+  xor (s[3], p[3], c3);
+endmodule
+
+// 8-bit two-level CLA adder/subtractor (sub = 1 gives a - b)
+module addsub8(input [7:0] a, b, input sub,
+               output [7:0] s, output cout, ovf);
+  wire [7:0] bx;
+  genvar i;
+  generate for (i = 0; i &lt; 8; i = i + 1) begin : inv
+    xor (bx[i], b[i], sub);
+  end endgenerate
+  wire g0, p0, g1, p1, c4, c7, t0, t1, unused;
+  cla4 lo(a[3:0], bx[3:0], sub, s[3:0], unused, g0, p0);
+  and (t0, p0, sub);
+  or  (c4, g0, t0);
+  cla4 hi(a[7:4], bx[7:4], c4, s[7:4], c7, g1, p1);
+  and (t1, p1, c4);
+  or  (cout, g1, t1);
+  xor (ovf, cout, c7);
+endmodule
+</pre><h3>units.v</h3><pre>`timescale 1ns/1ps
+// sel: 00 AND, 01 OR, 10 XOR, 11 NOT a
+module logic8(input [7:0] a, b, input [1:0] sel, output [7:0] y);
+  wire [7:0] w_and, w_or, w_xor, w_not, lo, hi;
+  genvar i;
+  generate for (i = 0; i &lt; 8; i = i + 1) begin : l
+    and (w_and[i], a[i], b[i]);
+    or  (w_or[i],  a[i], b[i]);
+    xor (w_xor[i], a[i], b[i]);
+    not (w_not[i], a[i]);
+  end endgenerate
+  mux2_8 m0(w_and, w_or,  sel[0], lo);
+  mux2_8 m1(w_xor, w_not, sel[0], hi);
+  mux2_8 m2(lo, hi, sel[1], y);
+endmodule
+
+// 3-stage barrel shifter. right = 0: left shift, lost = a 1 was shifted out
+module shifter8(input [7:0] a, input [2:0] n, input right,
+                output [7:0] y, output lost);
+  wire [7:0] ar, x0, x1, x2, x3, yr;
+  genvar i;
+  generate for (i = 0; i &lt; 8; i = i + 1) begin : rv
+    assign ar[i] = a[7-i];          // wiring only: bit reversal
+    assign yr[i] = x3[7-i];
+  end endgenerate
+  mux2_8 in_sel (a, ar, right, x0);
+  mux2_8 s1(x0, {x0[6:0], 1&#x27;b0}, n[0], x1);
+  mux2_8 s2(x1, {x1[5:0], 2&#x27;b0}, n[1], x2);
+  mux2_8 s4(x2, {x2[3:0], 4&#x27;b0}, n[2], x3);
+  mux2_8 out_sel(x3, yr, right, y);
+  wire l0, l1, l2, o1, o2, any, left;
+  and (l0, n[0], x0[7]);
+  or  (o1, x1[7], x1[6]);
+  and (l1, n[1], o1);
+  or  (o2, x2[7], x2[6], x2[5], x2[4]);
+  and (l2, n[2], o2);
+  or  (any, l0, l1, l2);
+  not (left, right);
+  and (lost, any, left);
+endmodule
+
+// Array multiplier, low 8 bits of a * b
+module mul8(input [7:0] a, b, output [7:0] p);
+  wire [7:0] acc [0:7];
+  gate8 pp0(a, b[0], acc[0]);
+  genvar i;
+  generate for (i = 1; i &lt; 8; i = i + 1) begin : row
+    wire [7:0] pp;
+    wire c, v;
+    gate8 g(a &lt;&lt; i, b[i], pp);
+    addsub8 add(acc[i-1], pp, 1&#x27;b0, acc[i], c, v);
+  end endgenerate
+  assign p = acc[7];
+endmodule
+</pre><h3>alu_top.v</h3><pre>`timescale 1ns/1ps
+// Registered 8-bit ALU with operand isolation
+// 0 ADD  1 SUB  2 INC  3 DEC  4 AND  5 OR  6 XOR  7 NOT
+// 8 SHL  9 SHR  A MUL  B CMP  C-F unused (hold outputs)
+// C flag: carry (ADD/INC), borrow (SUB/DEC/CMP), bit lost (SHL)
+module alu_top(
+  input clk, rst_n, en,
+  input [7:0] a, b,
+  input [3:0] op,
+  output reg [7:0] result,
+  output reg z, c, n, v
+);
+  // --- instruction decoder ---
+  wire n3, n2, n1, n0;
+  not (n3, op[3]); not (n2, op[2]); not (n1, op[1]); not (n0, op[0]);
+  wire is_logic, is_shift, is_mul, is_cmp, valid;
+  wire is_add_grp, is_10, unit_add, incdec, sub, t_sub, t_dec;
+  and (is_add_grp, n3, n2);                 // 00xx
+  and (is_logic,  n3, op[2]);               // 01xx
+  and (is_10,     op[3], n2);               // 10xx
+  and (is_shift,  is_10, n1);               // 100x
+  and (is_mul,    is_10, op[1], n0);        // 1010
+  and (is_cmp,    is_10, op[1], op[0]);     // 1011
+  or  (unit_add,  is_add_grp, is_cmp);
+  and (incdec,    is_add_grp, op[1]);
+  and (t_sub,     is_add_grp, op[0]);
+  or  (sub,       t_sub, is_cmp);
+  or  (valid,     is_add_grp, is_logic, is_10);
+
+  // --- operand isolation: idle units see zeros ---
+  wire [7:0] add_a, add_b0, add_b, log_a, log_b, sh_a, sh_b, mul_a, mul_b;
+  gate8 i0(a, unit_add, add_a);  gate8 i1(b, unit_add, add_b0);
+  gate8 i2(a, is_logic, log_a);  gate8 i3(b, is_logic, log_b);
+  gate8 i4(a, is_shift, sh_a);   gate8 i5(b, is_shift, sh_b);
+  gate8 i6(a, is_mul,   mul_a);  gate8 i7(b, is_mul,   mul_b);
+  mux2_8 one(add_b0, 8&#x27;h01, incdec, add_b);
+
+  // --- functional units ---
+  wire [7:0] y_add, y_log, y_sh, y_mul;
+  wire cout, ovf, lost;
+  addsub8  u_add(add_a, add_b, sub, y_add, cout, ovf);
+  logic8   u_log(log_a, log_b, op[1:0], y_log);
+  shifter8 u_sh (sh_a, sh_b[2:0], op[0], y_sh, lost);
+  mul8     u_mul(mul_a, mul_b, y_mul);
+
+  // --- AND-OR result bus ---
+  wire [7:0] r0, r1, r2, r3, bus, res_next;
+  gate8 o0(y_add, unit_add, r0);  gate8 o1(y_log, is_logic, r1);
+  gate8 o2(y_sh,  is_shift, r2);  gate8 o3(y_mul, is_mul,   r3);
+  genvar i;
+  generate for (i = 0; i &lt; 8; i = i + 1) begin : ob
+    or (bus[i], r0[i], r1[i], r2[i], r3[i]);
+  end endgenerate
+  wire not_cmp;
+  not (not_cmp, is_cmp);
+  gate8 o4(bus, not_cmp, res_next);         // CMP writes 0 to result
+
+  // --- flags, taken from the NEW value ---
+  wire z_next, carry_or_borrow, c_add, c_sh, c_next, v_next, load;
+  nor (z_next, bus[0], bus[1], bus[2], bus[3], bus[4], bus[5], bus[6], bus[7]);
+  xor (carry_or_borrow, cout, sub);
+  and (c_add, carry_or_borrow, unit_add);
+  and (c_sh, lost, is_shift);
+  or  (c_next, c_add, c_sh);
+  and (v_next, ovf, unit_add);
+  and (load, en, valid);
+
+  // --- D flip-flops with clock enable (no gated clock) ---
+  always @(posedge clk or negedge rst_n)
+    if (!rst_n)    {result, z, c, n, v} &lt;= 12&#x27;b0;
+    else if (load) {result, z, c, n, v} &lt;= {res_next, z_next, c_next, bus[7], v_next};
+endmodule
+</pre><h3>tb_alu.v</h3><pre>`timescale 1ns/1ps
+// Exhaustive self-checking testbench: 12 ops x 256 x 256
+module tb_alu;
+  reg clk = 0, rst_n = 0, en = 1;
+  reg [7:0] a = 0, b = 0;
+  reg [3:0] op = 0;
+  wire [7:0] result;
+  wire z, c, n, v;
+  integer i, j, k, errors = 0, tests = 0;
+  reg [8:0] w;
+  reg [7:0] f, er;
+  reg ec, ev;
+  reg [11:0] held;
+
+  always #5 clk = ~clk;
+  alu_top dut(clk, rst_n, en, a, b, op, result, z, c, n, v);
+
+  task model;   // independent behavioural reference
+    begin
+      ec = 0; ev = 0; w = 0;
+      case (op)
+        0: begin w = a + b; ec = w[8]; ev = (a[7]==b[7]) &amp;&amp; (w[7]!=a[7]); end
+        1, 11: begin w = a - b; ec = a &lt; b; ev = (a[7]!=b[7]) &amp;&amp; (w[7]!=a[7]); end
+        2: begin w = a + 1; ec = w[8]; ev = a == 8&#x27;h7F; end
+        3: begin w = a - 1; ec = a == 0; ev = a == 8&#x27;h80; end
+        4: w = a &amp; b;
+        5: w = a | b;
+        6: w = a ^ b;
+        7: w = {1&#x27;b0, ~a};
+        8: begin w = a &lt;&lt; b[2:0]; ec = (({8&#x27;b0, a} &lt;&lt; b[2:0]) &gt;&gt; 8) != 0; end
+        9: w = a &gt;&gt; b[2:0];
+        10: w = a * b;
+      endcase
+      f = w[7:0];
+      er = (op == 11) ? 8&#x27;h00 : f;
+    end
+  endtask
+
+  initial begin
+    repeat (2) @(negedge clk);
+    if ({result, z, c, n, v} !== 0) errors = errors + 1;
+    rst_n = 1;
+    for (k = 0; k &lt; 12; k = k + 1)
+      for (i = 0; i &lt; 256; i = i + 1)
+        for (j = 0; j &lt; 256; j = j + 1) begin
+          @(negedge clk); op = k; a = i; b = j;
+          @(posedge clk); #1; model; tests = tests + 1;
+          if ({result, z, c, n, v} !== {er, f == 0, ec, f[7], ev}) begin
+            errors = errors + 1;
+            if (errors &lt; 10) $display(&quot;FAIL op=%h a=%h b=%h got=%h %b%b%b%b&quot;, op, a, b, result, z, c, n, v);
+          end
+        end
+    // hold checks: en = 0 and unused opcodes
+    held = {result, z, c, n, v};
+    @(negedge clk); en = 0; op = 0; a = 3; b = 4;
+    @(posedge clk); #1; if ({result, z, c, n, v} !== held) errors = errors + 1;
+    en = 1;
+    for (k = 12; k &lt; 16; k = k + 1) begin
+      @(negedge clk); op = k;
+      @(posedge clk); #1; if ({result, z, c, n, v} !== held) errors = errors + 1;
+    end
+    $display(&quot;vectors=%0d errors=%0d&quot;, tests, errors);
+    $finish;
+  end
+endmodule
+</pre></body></html>
